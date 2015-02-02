@@ -42,12 +42,14 @@ part 2, 1hr (65min including break): how to write a plugin
    - add plugin to
      `mimic.test.CoreBuildingTests.test_from_plugin_includes_all_plugins` and
      make sure the test passes to ensure the plugin is loaded properly (10 min)
- - implement the plugin (23m)
-   - add a root resource (2m to explain, 6m for audence to follow)
-   - use REST client to inspect service catalog and extract the URL (2m,6m)
-   - hit the URL to see the response (2m,5m)
- - leave 15 minutes for people to catch up, to elaborate; 1 on 1 introduce
-   folks to the object-model stuff if they have gotten far enough
+ - implement a plugin that returns static data (23m)
+   - add a `request()`-based test to a test file (2m to explain, 3m for audience to follow)
+   - add a root resource (2m to explain, 4m for audence to follow)
+   - use REST client to inspect service catalog and extract the URL (2m,4m)
+   - hit the URL to see the response (2m,4m)
+   - leave 15 minutes for people to catch up, to do something beyond static
+     data; 1 on 1 introduce folks to the object-model stuff if they have gotten
+     far enough
 
 part 3: 20m: wrap-up
 
