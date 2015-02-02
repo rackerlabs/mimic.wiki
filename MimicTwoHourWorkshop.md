@@ -3,14 +3,16 @@ part 1: 30m: is mimic, how to run it, how to use it from the command
 line and your tests
 
  - short (~5min) talk introducing mimic:
+    - give everybody the URL for the slides so they can re-watch videos, instructions
     - requirements for this workshop: python, virtualenv, pip
     - what is mimic
     - who uses it
     - how much does it implement
- - (~5 min) 2 video demos from openstack: show how to run mimic, how to run
-   python-novaclient against it
- - 12 minutes: ask the audience to do what is shown in the video, make sure
-   everyone has managed to create a fake server
+ - (~5 min) 2 video demos from openstack: show how to install and run mimic,
+   how to run python-novaclient against it
+ - 12 minutes: ask the audience to do what is shown in the video (from
+   `pip install mimic` onward), make sure everyone has managed to create a fake
+   server
  - ~3min - explain `--realtime` option, note that the fake server was created
    in 1970, show the difference with the option set, explain clock-advance
    endpoint
@@ -21,13 +23,14 @@ part 2, 1hr (65min including break): how to write a plugin
 
  - basic dev setup: prerequisite, show up with a working 'tox'; live demo of
    running mimic's tests (~5m)
+   - use `tox -e lint -e py27` to get fast build results and ignore
+     interpreters which are not of interest to first-time contributors
    - install Chrome REST client
      https://chrome.google.com/webstore/detail/advanced-rest-client/hgmloofddffdnphfgcellkdfbfbjeloo
-   - use 'tox -e lint -e py27' to get fast build results and ignore
-     interpreters which are not of interest to first-time contributors
  - quick web framework tutorial (~10m):
    - explain what klein is (~1 minute, "it's flask but with twisted")
    - show klein quickstart demo, `@route`, `@run`, etc (~4 minutes)
+     - TODO: make a video for this, like the openstack demo videos
    - ask audience to make a quickstart demo, return some JSON (~5 minutes)
    - point at
      https://twistedmatrix.com/documents/current/api/twisted.web.iweb.IRequest.html
