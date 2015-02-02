@@ -2,8 +2,11 @@
 part 1: 30m: is mimic, how to run it, how to use it from the command
 line and your tests
 
- - short (~5min) talk introducing mimic - what is it, who uses it, how much
-   does it implement
+ - short (~5min) talk introducing mimic:
+    - requirements for this workshop: python, virtualenv, pip
+    - what is mimic
+    - who uses it
+    - how much does it implement
  - (~5 min) 2 video demos from openstack: show how to run mimic, how to run
    python-novaclient against it
  - 12 minutes: ask the audience to do what is shown in the video, make sure
