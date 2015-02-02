@@ -54,7 +54,7 @@ part 2, 1hr (65min including break): how to write a plugin
 part 3: 20m: wrap-up
 
  - (~5 minutes) what can you do with mimic?
- - (~5 minutes) how can you contribute to mimic?  (survey of some existing github issues)
+ - (~5 minutes) how can you contribute to mimic?  (survey of some existing github issues, mention "new contributors" label)
 
  - (~10 minutes) what can mimic do for *you*? what features do you need, how
    much proof-of-concept would you need to convince your (boss / director /
