@@ -10,14 +10,17 @@ line and your tests
     - how much does it implement
  - (~5 min) 2 video demos from openstack: show how to install and run mimic,
    how to run python-novaclient against it
- - 12 minutes: ask the audience to do what is shown in the video (from
+ - 6 minutes: ask the audience to do what is shown in the video (from
    `pip install mimic` onward), make sure everyone has managed to create a fake
    server
+ - 6 minutes: emphasize the importance of negative-path testing, how back-end
+   services will fail, and how you really need to make sure that the thing
+   calling that service can recover from that failure
+ - (~5min) ask the audience to generate a metadata-based error with the nova
+   command line, watch it fail (3rd demo from openstack)
  - ~3min - explain `--realtime` option, note that the fake server was created
    in 1970, show the difference with the option set, explain clock-advance
    endpoint
- - (~5min) ask the audience to generate a metadata-based error with the nova
-   command line, watch it fail (3rd demo from openstack)
 
 part 2, 1hr (65min including break): how to write a plugin
 
