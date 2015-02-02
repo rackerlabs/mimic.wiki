@@ -17,7 +17,7 @@ line and your tests
  - (~5min) ask the audience to generate a metadata-based error with the nova
    command line, watch it fail (3rd demo from openstack)
 
-part 2, 1hr: how to write a plugin
+part 2, 1hr (65min including break): how to write a plugin
 
  - basic dev setup: prerequisite, show up with a working 'tox'; live demo of
    running mimic's tests (~5m)
@@ -32,24 +32,25 @@ part 2, 1hr: how to write a plugin
    - point at
      https://twistedmatrix.com/documents/current/api/twisted.web.iweb.IRequest.html
      for an explanation of what "request" is
+ - 5 minute break, calesthenics
  - create a plugin (~15m):
    - create a fork of mimic! (2 min)
    - create file in plugin directory (2 min)
    - add plugin to
      `mimic.test.CoreBuildingTests.test_from_plugin_includes_all_plugins` and
      make sure the test passes to ensure the plugin is loaded properly (10 min)
- - implement the plugin (18m)
-   - add a root resource (2m to explain, 4m for audence to follow)
-   - use REST client to inspect service catalog and extract the URL (2m,4m)
-   - hit the URL to see the response (2m,4m)
+ - implement the plugin (23m)
+   - add a root resource (2m to explain, 6m for audence to follow)
+   - use REST client to inspect service catalog and extract the URL (2m,6m)
+   - hit the URL to see the response (2m,5m)
  - leave 15 minutes for people to catch up, to elaborate; 1 on 1 introduce
    folks to the object-model stuff if they have gotten far enough
 
-part 3: 30m: wrap-up
+part 3: 20m: wrap-up
 
  - (~5 minutes) what can you do with mimic?
  - (~5 minutes) how can you contribute to mimic?  (survey of some existing github issues)
 
- - (~20 minutes) what can mimic do for *you*? what features do you need, how
+ - (~10 minutes) what can mimic do for *you*? what features do you need, how
    much proof-of-concept would you need to convince your (boss / director /
    SVP) that you should be spending some of your time on Mimic?
