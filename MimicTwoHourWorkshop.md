@@ -35,7 +35,7 @@ part 2, 1hr (65min including break): how to write a plugin
    - point at
      https://twistedmatrix.com/documents/current/api/twisted.web.iweb.IRequest.html
      for an explanation of what "request" is
- - 5 minute break, calesthenics
+ - 5 minute break, calisthenics
  - create a plugin (~15m):
    - create a fork of mimic! (2 min)
    - create file in plugin directory (2 min)
@@ -44,7 +44,7 @@ part 2, 1hr (65min including break): how to write a plugin
      make sure the test passes to ensure the plugin is loaded properly (10 min)
  - implement a plugin that returns static data (23m)
    - add a `request()`-based test to a test file (2m to explain, 3m for audience to follow)
-   - add a root resource (2m to explain, 4m for audence to follow)
+   - add a root resource (2m to explain, 4m for audience to follow)
    - use REST client to inspect service catalog and extract the URL (2m,4m)
    - hit the URL to see the response (2m,4m)
    - leave 15 minutes for people to catch up, to do something beyond static
