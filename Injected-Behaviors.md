@@ -38,7 +38,7 @@ Criterion takes a name and a predicate.  This API is currently in flux - see [th
 
 A set of [`criterion`](#criterion) to match against to determine whether or not to apply a behavior to an event.  All of them have to apply in order for a behavior to apply.  Mimic actually always applies criteria (as opposed to a single criterion)
 
-In Mimic, this corresponds to a list of [`criterion`](#Criterion), and no other separate object.
+In Mimic, this corresponds to a list of [`criterion`](#criterion), and no other separate object.
 
 ### Behavior
 
