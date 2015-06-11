@@ -20,7 +20,7 @@ This does not correspond exactly with any object in mimic, but the closest is `m
 
 An instance of `EventDescription` has a default behavior, which is the behavior that gets used when there are no injected behaviors specified.  This would be successfully creating a server, for instance, in the case of server creation.
 
-It also contains the bijection (a mapping and its reverse) between [criteria](#Criteria) and [behaviors](#Behavior).
+It also contains the bijection (a mapping and its reverse) between [criteria](#criteria) and [behaviors](#behavior).
 
 ### Criterion
 
@@ -36,7 +36,7 @@ Criterion takes a name and a predicate.  This API is currently in flux - see [th
 
 ### Criteria
 
-A set of [`criterion`](#Criterion) to match against to determine whether or not to apply a behavior to an event.  All of them have to apply in order for a behavior to apply.  Mimic actually always applies criteria (as opposed to a single criterion)
+A set of [`criterion`](#criterion) to match against to determine whether or not to apply a behavior to an event.  All of them have to apply in order for a behavior to apply.  Mimic actually always applies criteria (as opposed to a single criterion)
 
 In Mimic, this corresponds to a list of [`criterion`](#Criterion), and no other separate object.
 
@@ -64,10 +64,10 @@ def do_other_behavior(parameters):
 
 Note that this implementation is for how to implement a control plane and behaviors in multiple steps:
 
-1. [The REST endpoints and behavior storage objects](#REST-endpoints)
-1. [The default behavior for a single event](#Default-behavior)
-1. [Injected behaviors for the same event.](#Injected-behaviors)
-1. [Adding additional events](#Adding-additional-events) 
+1. [The REST endpoints and behavior storage objects](#rest-endpoints)
+1. [The default behavior for a single event](#default-behavior)
+1. [Injected behaviors for the same event.](#injected-behaviors)
+1. [Adding additional events](#adding-additional-events) 
 
 We suggest implementing numbers 1-2 in one PR, number 3 in another PR, and number 4 in other PRs.
 
