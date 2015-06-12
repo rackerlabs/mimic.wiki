@@ -7,9 +7,10 @@ Contents:
 - [Implementation guide](#implementation-guide) - how to implement injected behaviors and CRUD endpoints to manipulate them
 
 # Goals
-1. Provide an out-of-band method to specify behaviors, so the actual payload to the system under test does not need to change based on whether it is being run against Mimic or a production system.
+1. Provide an out-of-band method to specify behaviors, so the actual payload to the system under test does not need to change based on whether it is being run against Mimic or a production system.  In other words, your test harness should be able to inject behaviors, and your application does not need to know.
 1. Support different behaviors for different functionality at the same time.  For instance, we want to be able to cause server creation 500 failures at the same time as identity authentication 403 failures.
 1. Support different behaviors for the same functionality at the same time.  For instance, we want to be able to cause server creation 500 failures for some servers, and also server creation 400 failures for some other servers, and also default 202 success for other servers, depending on certain criteria.
+1. Provide a consistent REST interface for injecting behaviors, so that the many different types of behavior which may have to be injected for many different types of events will follow a similar pattern, and developers can pick up new ones quickly.
 
 # Concepts
 
