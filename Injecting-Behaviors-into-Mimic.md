@@ -20,11 +20,19 @@ Note that this does not actually cover all the behavior-related objects (in the 
 
 ### Event
 
-An event is the Mimic functionality that we want to declare behaviors for.  Examples are: server creation, server deletion, authentication against identity, etc.  (Only server creation and authentication against identity are implemented).
+When events occur in mimic, for example:
 
-This corresponds what to `mimic.model.behaviors.EventDescription`.  An event would be a global instance of `EventDescription` - it'd be declared as: `server_creation = EventDescription()`.
+  - a tenant authenticates against identity
+  - a client requests that a server be created
+  - a client requests that a server be deleted
+  - a client requests that a node is added to a load balancer
+  - a server finishes building within mimic
 
-An instance of `EventDescription` has a default behavior, which is the behavior that gets used when there are no injected behaviors specified.  This would be successfully creating a server, for instance, in the case of server creation.
+clients may wish to customize the way that Mimic reacts to these things.  Only tenant authentication and server creation are presently implemented this way, but the long-term plan is to make everything behave like this.
+
+A class of event, like "server creation", is described by a `mimic.model.behaviors.EventDescription`.  Such a class would be represented by a global instance of `EventDescription` - it'd be declared as: `server_creation = EventDescription()`.  This `server_creation` object describes how server creation works, not any particular server being created.
+
+An `EventDescription` has a default behavior, which is the behavior that gets used when there are no injected behaviors specified.  This would be successfully creating a server, for instance, in the case of server creation.
 
 It also contains the bijection (a mapping and its reverse) between [criteria](#criteria) and [behaviors](#behavior).
 
