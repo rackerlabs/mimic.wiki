@@ -1,5 +1,11 @@
 Behaviors are a way to provide deterministic error injection into Mimic functionality.  For instance, mimic will always successfully create a server, immediately.  But perhaps you want to see how your service or client handles a server build timing out.  Or a 400 response.
 
+Contents:
+- [Goals](#goals) - what the behaviors API was designed to do
+- [Concepts](#concepts) - terminology and ideas used
+- [Behavior storage](#behavior-storage) - object models used to store behaviors - a little bit of code
+- [Implementation guide](#implementation-guide) - how to implement injected behaviors and CRUD endpoints to manipulate them
+
 # Goals
 1. Provide an out-of-band method to specify behaviors, so the actual payload to the system under test does not need to change based on whether it is being run against Mimic or a production system.
 1. Support different behaviors for different functionality at the same time.  For instance, we want to be able to cause server creation 500 failures at the same time as identity authentication 403 failures.
@@ -47,7 +53,7 @@ In Mimic, the normal thing looks like:
 
 ```python
 @event.declare_default_behavior
-def do_my_normal_thing(*arbitrary_parameters):
+def do_my_normal_thing(*args, **kwargs):
     ...
 ```
 
@@ -57,10 +63,12 @@ def do_my_normal_thing(*arbitrary_parameters):
 @event.declare_behavior_creator("other_behavior_name")
 def create_other_behavior_callable(parameters):
     ...
-    def do_other_behavior(*arbitrary_parameters):
-        # do something with both parameters and arbitrary_parameters
+    def do_other_behavior(*args, **kwargs):
+        # do something with both the parameters and the args and kwargs
     return do_other_behavior
 ```
+
+Note that the `*args` and `**kwargs` in the default behavior and in the callable returned by the injected behavior code, while arbitrary, should match.
 
 (see [the implementation guide for injected behaviors](#injected-behaviors) for more information)
 
@@ -92,9 +100,48 @@ It iterates through that mapping/bijection, and the first behavior whose criteri
 
 Uniqueness is not enforced.  There could be two behaviors with the same set of criteria, or even the same behavior with the same set of criteria twice.  But the first one is always the one that gets returned.
 
+
 # Implementation Guide
 
-This guide assumes that you will be implmenting a control plane and behaviors in multiple steps:
+For this guide, we will be using Nova server creation as an example.  The exact code is in `mimic.model.nova_objects`, and the code provided here will be more pseudocode and somewhat handwavy.
+
+Let's first describe the spec: how we want behavior injection to work:
+
+1. The user to make a `POST` request to a behavior injection endpoint with the following JSON:
+
+    ```
+    {
+        "criteria": [
+            {"server_name": "my_failure_name.*"},
+            {"imageRef": "abcd.*"}
+        ],
+        "name": "fail",
+        "parameters": {
+            "code": 404,
+            "message": "Stuff is broken, what"
+        }
+    }
+    ```
+
+    This means that they want the behavior named "fail" to be applied to any server created with a server name that matches the regex expression "my_failure_name.*" and also an image ID "abcd.*".
+
+    The "fail" behavior apparently takes the parameter attributes "code" and "message".
+
+    Once they post, a 201 response will be returned containing the ID of the behavior that was just registered.  It looks like:
+
+    ```
+    {
+        "id": "this-is-a-uuid-here"
+    }
+    ```
+
+1. Now, when the user creates a server, with the name "my_failure_name" and the image ID "abcdef", the creation will fail with a 404 status code and response body: "Stuff is broken, what".
+
+1. The user issues a `DELETE` request to the same endpoint, plus the behavior ID, and to remove said behavior.
+
+1. Now, when the user creates a server, even with the name "my_failure_name" and the image ID "abcdef", the creation will succeed instead of returning a 404.
+
+This guide will accomplish the above in multiple steps:
 
 1. [The default behavior for a single event](#default-behavior)
 1. [Injected behaviors for the same event.](#injected-behaviors)
@@ -112,11 +159,12 @@ Assuming that you are modifying an existing plugin:
 If you are providing a new plugin at the same time as the control plane, we'd suggest either:
 
 - Implementing the the plugin first, or at least the part you want to provide injection behavior for first, and then adding the control plane.
+
 - Implementing the default behavior from teh start, and only for one event you want to provide a control plane for.  Provide tests for the default behavior for that single event.  Implement the rest endpoints and additional behaviors in another PR, and then other events in later PRs.
 
 ## Default Behavior
 
-We will be using server creation as an example here.  The code is in `mimic.model.nova_objects`.
+First, we define what happens normally, without any behavior injection.
 
 1. Declare an [event](#event) for which behaviors apply:
 
@@ -128,7 +176,7 @@ We will be using server creation as an example here.  The code is in `mimic.mode
 
     ```python
     @server_creation.declare_default_behavior
-    def default_create_behavior(<arbitrary_params>):
+    def default_create_behavior(*args, **kwargs):
         # create server code
         # set response code to 202
         # return server JSON
@@ -151,7 +199,7 @@ We will be using server creation as an example here.  The code is in `mimic.mode
             behavior_registry_collection.registry_by_event(server_creation))
         behavior_to_apply = (
             server_creation_behavior_registry.behavior_for_attributes({}))
-        return behavior_to_apply(<arbitrary_parameters>)
+        return behavior_to_apply(*args, **kwargs)
     ```
 
     This function accepts as a parameter the `BehaviorRegistryCollection` created in the previous step. It knows that the event it handles is `server_creation`.  From that, it obtains a behavior to apply.
@@ -173,7 +221,64 @@ We will be using server creation as an example here.  The code is in `mimic.mode
 
 ## Injected Behaviors
 
-<WRITE STUFF HERE>
+Note that this builds on the code from the previous section, particularly the event (`server_creation`) that was declared.
+
+1. Declare one or more [criterion](#criterion) for this event.  Note that this API [will probably change slightly](https://github.com/rackerlabs/mimic/issues/311), but right now, this looks something like:
+
+    ```python
+    @server_creation.declare_criterion("server_name")
+    def server_name_criterion(value):
+        return Criterion(
+            name="server_name",
+            predicate=lambda name: re.compile(value).match(name))
+
+    @server_creation.declare_criterion("image_id")
+    def image_id_criterion(value):
+        return Criterion(
+            name="image_id",
+            predicate=lambda _id: re.compile(value).match(_id))
+    ```
+
+    This function, when given a value, will create a criterion that specifies that a server name should be equal that value.
+
+    The value and predicate can be anything your plugin specifies, so long as it's documented.  For example, the value can be just a string, and the predicate checks for equality.  The value can be a number, and the predicate can check the length of whatever gets passed in.
+
+    - what happens behind the scenes (e.g. not something you have to implement):
+
+        Let's look at the the criteria part of the REST request body in the implementation spec above:
+
+        ```
+        {
+            "criteria": [
+                {"server_name": "my_failure_name.*"},
+                {"image_id": "abcd.*"}
+            ],
+            ...
+        }
+        ```
+
+        This will all be handled by the behavior models and REST endpoint template code (e.g. code in `mimic.models.behaviors`), but what will happen when that request is made, at least in regards to criteria, is that the criteria JSON will be turned into a list of 2 `Criterion`.
+
+        `mimic.models.behaviors` will look up the declared functions by name, and call those functions to return `Criterion`s.  So it will map:
+
+        - `server_name_criterion` to "server_name", and call `server_name_criterion` with "my_failure_name.*", returning a
+
+            ```python
+            Criterion(
+                name="server_name",
+                predicate=(
+                    lambda name: re.compile("my_server_name.*").match(name)))
+            ```
+
+        - `image_id_criterion` to "image_id", and call `image_id_criterion` with "abcd.*", returning a
+
+            ```python
+            Criterion(name="image_id",
+                      predicate=lambda _id: re.compile("abcd.*").match(_id))
+            ```
+
+        And `mimic.models.behaviors` will map the set of these two criteria to a behavior that will be created in the next step.
+
 
 ## REST Endpoints
 
