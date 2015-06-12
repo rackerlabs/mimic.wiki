@@ -9,14 +9,13 @@ Behaviors are a way to provide deterministic error injection into Mimic function
 
 These explain some terminology and how behaviors are modeled in mimic.  Some of these also correspond to objects (in the Python sense) in Mimic, and some only partially correspond to objects in Mimic.
 
-Note that this does not actually cover all the behavior-related objects (in the Python sense) in Mimic. Please see [the behavior object model section](#object-models) for that.
+Note that this does not actually cover all the behavior-related objects (in the Python sense) in Mimic. Please see [the behavior storage section](#behavior-storage) for that.
 
 ### Event
 
 An event is the Mimic functionality that we want to declare behaviors for.  Examples are: server creation, server deletion, authentication against identity, etc.  (Only server creation and authentication against identity are implemented).
 
-**`mimic.model.behaviors.EventDescription`**
-This does not correspond exactly with any object in mimic, but the closest is `mimic.model.behaviors.EventDescription`.  An event would be a global instance of `EventDescription` - it'd be declared as: `server_creation = EventDescription()`.
+This corresponds what to `mimic.model.behaviors.EventDescription`.  An event would be a global instance of `EventDescription` - it'd be declared as: `server_creation = EventDescription()`.
 
 An instance of `EventDescription` has a default behavior, which is the behavior that gets used when there are no injected behaviors specified.  This would be successfully creating a server, for instance, in the case of server creation.
 
@@ -26,7 +25,7 @@ It also contains the bijection (a mapping and its reverse) between [criteria](#c
 
 A pair of (attribute, predicate) to match against to determine whether or not to apply a behavior to an event.  By predicate we just mean a callable that returns `True` or `False`, given the value for the attribute.  For example:
 
-- The server name in the JSON passed to the create server endpoint - maybe we only want to apply the behavior if the server name matches "fail_test.*".  The criterion would be (server_name, predicate that regexp-matches against "fail_test.*").  
+- The server name in the JSON passed to the create server endpoint - maybe we only want to apply the behavior if the server name matches "fail_test.*".  The criterion would be (server_name, predicate that regexp-matches against "fail_test.*").
 
 - The metadata in the JSON passed to the create server endpoint.  Maybe we only want to apply the behavior if certain metadata is passed in.  So the criterion would be (metadata, predicate that matches the metadata dictionary against a predefined dictionary).
 
@@ -42,52 +41,78 @@ In Mimic, this corresponds to a list of [`criterion`](#criterion), and no other 
 
 ### Behavior
 
-A way in which Mimic behaves.  This is just a function that does something.  Injected behaviors are functions that do something else other than the normal thing.  
+A way in which Mimic behaves.  This is just a function that does something.  Injected behaviors are functions that do something else other than the normal thing.
 
 In Mimic, the normal thing looks like:
 
-```
-@<event>.declare_default_behavior
-def do_my_normal_thing():
+```python
+@event.declare_default_behavior
+def do_my_normal_thing(*arbitrary_parameters):
     ...
 ```
 
-The injected behavior looks like:
+(see [the implementation guide for default behaviors](#default-behavior)). The injected behavior looks like:
 
-```
-@<event>.declare_behavior_creator("other_behavior_name")
-def do_other_behavior(parameters):
+```python
+@event.declare_behavior_creator("other_behavior_name")
+def create_other_behavior_callable(parameters):
     ...
+    def do_other_behavior(*arbitrary_parameters):
+        # do something with both parameters and arbitrary_parameters
+    return do_other_behavior
 ```
 
-# Object Models
+(see [the implementation guide for injected behaviors](#injected-behaviors) for more information)
 
+# Behavior storage
+
+This section describes the behavior storage mechanism in Mimic.
+
+![](behavior_store.png)
+
+#### `BehaviorRegistryCollection`
+This is the is the top-level store, and contains behaviors for multiple events.  It is up to the implementer of the control plane where an instance of this should be stored.
+
+When retrieving a `BehaviorRegistry` from a `BehaviorRegistryCollection`, if one does not exist for a particular event, one is created and then returned.
+
+#### `BehaviorRegistry`
+This contains a instance of a `mimic.model.behaviors.EventDescription`, which [if you'll remember from the Event section](#event) contains a bijection of [criteria](#criteria) to [behaviors](#behavior).
+
+That bijection is ordered, with criteria looking like:
+
+```python
+[Criterion(name="criterion1", predicate=lambda ...),
+ Criterion(name="criterion2", predicate=lambda ...),
+ Criterion(name="criterion3", predicate=lambda ...)]
+```
+
+When `BehaviorRegistry.behavior_for_attributes` is called, it takes a dictionary whose keys are some subset of ("criterion1", "criterion2", "criterion3"), and whose values should be evaluatable by the predicates.
+
+It iterates through that mapping/bijection, and the first behavior whose criteria matches the attribute dictionary will be returned.
+
+Uniqueness is not enforced.  There could be two behaviors with the same set of criteria, or even the same behavior with the same set of criteria twice.  But the first one is always the one that gets returned.
 
 # Implementation Guide
 
 This guide assumes that you will be implmenting a control plane and behaviors in multiple steps:
 
-1. [The REST endpoints and behavior storage objects](#rest-endpoints)
 1. [The default behavior for a single event](#default-behavior)
 1. [Injected behaviors for the same event.](#injected-behaviors)
-1. [Adding additional events](#adding-additional-events) 
+1. [The REST endpoints and behavior storage objects](#rest-endpoints)
+1. [Adding additional events](#adding-additional-events)
 
-We suggest implementing numbers 1-2 in one PR, number 3 in another PR, and number 4 in other PRs, whether you are adding a control plane to an existing plugin or writing a new plugin.
+We suggest implementing the default behavior (1) in one PR, some injected behavior(s) and the REST endpoints in another PR (2-3), and additional events (4) in other PRs, whether you are adding a control plane to an existing plugin or writing a new plugin.
 
 Assuming that you are modifying an existing plugin:
 
-- For numbers 1-2, the REST endpoint and tests are already templated and provided for you, and do not require very much code, the default behavior wouldn't change any existing behavior, so no additional tests are needed.
+- The default behavior wouldn't change any existing behavior, so no additional tests are needed.
 
-- For number 3, when adding new behaviors, tests for those new behaviors can be added.
+- When adding new behaviors, tests for those new behaviors can be added at the same time.  The REST endpoint and tests are already templated and provided for you, and do not require very much code.  And the templated tests require that there be at least 1 behavior in addition to the default behavior.
 
 If you are providing a new plugin at the same time as the control plane, we'd suggest either:
 
 - Implementing the the plugin first, or at least the part you want to provide injection behavior for first, and then adding the control plane.
-- Implementing numbers 1 and 2, and only for one event you want to provide a control plane for.  Provide tests for the default behavior for that single event.  Implement other events in later PRs.
-
-## REST Endpoints
-
-<WRITE STUFF HERE>
+- Implementing the default behavior from teh start, and only for one event you want to provide a control plane for.  Provide tests for the default behavior for that single event.  Implement the rest endpoints and additional behaviors in another PR, and then other events in later PRs.
 
 ## Default Behavior
 
@@ -95,11 +120,13 @@ We will be using server creation as an example here.  The code is in `mimic.mode
 
 1. Declare an [event](#event) for which behaviors apply:
 
-    `server_creation = EventDescription()`
-
-2. Define a default behavior for the event.  This is just a decorated callable (the decorator makes use of the previously declared `server_creation`) which take arbitrary parameters - the parameters it requires is defined by the code which uses it (see the next step).
-
+    ```python
+    server_creation = EventDescription()
     ```
+
+1. Define a default behavior for the event.  This is just a decorated callable (the decorator makes use of the previously declared `server_creation`) which take arbitrary parameters - the parameters it requires is defined by the code which uses it (see the next step).
+
+    ```python
     @server_creation.declare_default_behavior
     def default_create_behavior(<arbitrary_params>):
         # create server code
@@ -110,9 +137,15 @@ We will be using server creation as an example here.  The code is in `mimic.mode
     The pseudocode may not be the actual behavior - maybe it just creates the server and returns a server, and the handler sets the response code and returns the server JSON isntead.  But this is the general idea.
 
 
-3. In the code that normally handles the event (such as creating a server), call the behavior function.
+1.  Create a [`BehaviorRegistryCollection`](#behaviorregistrycollection) somewhere in the plugin's code.
 
-    ```
+    We recommend placing this in your regional session store (bottom level of [the session store diagram here](session-store)), so that there is one set of behaviors per plugin per region.  You can also place it on your global plugin session store (second-to-last level of bottom level of [the session store diagram here](session-store)), if you want the behaviors to apply to all regions.  Or if your plugin does not support regions.
+
+    The identity behavior collection, for instance, is stored on the global resource object the behavior being injected affects everything).
+
+1. In the code that normally handles the event (such as creating a server), call the behavior function.
+
+    ```python
     def handle_server_creation(..., behavior_registry_collection, ...):
         server_creation_behavior_registry = (
             behavior_registry_collection.registry_by_event(server_creation))
@@ -121,9 +154,15 @@ We will be using server creation as an example here.  The code is in `mimic.mode
         return behavior_to_apply(<arbitrary_parameters>)
     ```
 
+    This function accepts as a parameter the `BehaviorRegistryCollection` created in the previous step. It knows that the event it handles is `server_creation`.  From that, it obtains a behavior to apply.
+
+    In this case, we pass `behavior_for_attributes` an empty attribute dictionary, because we have not defined any criteria yet or any other behaviors - this will get is the default behavior for now.  This will change in the [next section](#injected-behaviors).
+
+    Note that the above implementation is just a suggestion.  For example, if `handle_server_creation` is an instance method, as it is in Nova, `behavior_registry_collection` might be an instance attribute instead.  Alternately, the function could accept or refer to just a `BehaviorRegistry` instead of a whole `BehaviorRegistryCollection`.
+
     If you are modifying an existing plugin, this function probably previously looked like:
 
-    ```
+    ```python
     def handle_server_creation(...):
         # create server code
         # set response code to 202
@@ -133,6 +172,10 @@ We will be using server creation as an example here.  The code is in `mimic.mode
     Note that this looks exactly like the previous step's `default_create_behavior`.  That's because the easiest way to create a default behavior is probably to move all the existing code to that function, unless you want to factor some code out for injected error behavior
 
 ## Injected Behaviors
+
+<WRITE STUFF HERE>
+
+## REST Endpoints
 
 <WRITE STUFF HERE>
 
