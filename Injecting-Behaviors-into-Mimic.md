@@ -31,7 +31,7 @@ It also contains the bijection (a mapping and its reverse) between [criteria](#c
 
 A pair of (attribute, predicate) to match against to determine whether or not to apply a behavior to an event.  By predicate we just mean a callable that returns `True` or `False`, given the value for the attribute.  For example:
 
-- The server name in the JSON passed to the create server endpoint - maybe we only want to apply the behavior if the server name matches "fail_test.*".  The criterion would be (server_name, predicate that regexp-matches against "fail_test.*").
+- The server name in the JSON passed to the create server endpoint - maybe we only want to apply the behavior if the server name matches `"fail_test.*"`.  The criterion would be (server_name, predicate that regexp-matches against `"fail_test.*"`).
 
 - The metadata in the JSON passed to the create server endpoint.  Maybe we only want to apply the behavior if certain metadata is passed in.  So the criterion would be (metadata, predicate that matches the metadata dictionary against a predefined dictionary).
 
@@ -123,7 +123,7 @@ Let's first describe the spec: how we want behavior injection to work:
     }
     ```
 
-    This means that they want the behavior named "fail" to be applied to any server created with a server name that matches the regex expression "my_failure_name.*" and also an image ID "abcd.*".
+    This means that they want the behavior named "fail" to be applied to any server created with a server name that matches the regex expression `"my_failure_name.*"` and also an image ID that matches `"abcd.*"`.
 
     The "fail" behavior apparently takes the parameter attributes "code" and "message".
 
@@ -259,9 +259,9 @@ Note that this builds on the code from the previous section, particularly the ev
 
         This will all be handled by the behavior models and REST endpoint template code (e.g. code in `mimic.models.behaviors`), but what will happen when that request is made, at least in regards to criteria, is that the criteria JSON will be turned into a list of 2 `Criterion`.
 
-        `mimic.models.behaviors` will look up the declared functions by name, and call those functions to return `Criterion`s.  So it will map:
+        `mimic.models.behaviors` will look up the declared functions by name, and call those functions to return `Criterion`s.  So it will find:
 
-        - `server_name_criterion` to "server_name", and call `server_name_criterion` with "my_failure_name.*", returning a
+        - `server_name_criterion` because of "server_name", and call it with "my_failure_name.*", returning a
 
             ```python
             Criterion(
@@ -270,7 +270,7 @@ Note that this builds on the code from the previous section, particularly the ev
                     lambda name: re.compile("my_server_name.*").match(name)))
             ```
 
-        - `image_id_criterion` to "image_id", and call `image_id_criterion` with "abcd.*", returning a
+        - `image_id_criterion` because of "image_id", and call it with "abcd.*", returning a
 
             ```python
             Criterion(name="image_id",
@@ -279,6 +279,8 @@ Note that this builds on the code from the previous section, particularly the ev
 
         And `mimic.models.behaviors` will map the set of these two criteria to a behavior that will be created in the next step.
 
+1. write stuff here about declaring named behaviors
+1. write stuff here about testing
 
 ## REST Endpoints
 
