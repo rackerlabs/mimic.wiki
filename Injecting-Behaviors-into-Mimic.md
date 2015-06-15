@@ -28,13 +28,11 @@ When events occur in mimic, for example:
   - a client requests that a node is added to a load balancer
   - a server finishes building within mimic
 
-clients may wish to customize the way that Mimic reacts to these things.  Only tenant authentication and server creation are presently implemented this way, but the long-term plan is to make everything behave like this.
+Clients may wish to customize the way that Mimic reacts to these things.  Only tenant authentication and server creation are presently implemented this way, but the long-term plan is to make everything behave like this.
 
 A class of event, like "server creation", is described by a `mimic.model.behaviors.EventDescription`.  Such a class would be represented by a global instance of `EventDescription` - it'd be declared as: `server_creation = EventDescription()`.  This `server_creation` object describes how server creation works, not any particular server being created.
 
 An `EventDescription` has a default behavior, which is the behavior that gets used when there are no injected behaviors specified.  This would be successfully creating a server, for instance, in the case of server creation.
-
-It also contains the bijection (a mapping and its reverse) between [criteria](#criteria) and [behaviors](#behavior).
 
 ### Criterion
 
@@ -93,9 +91,17 @@ This is the is the top-level store, and contains behaviors for multiple events. 
 When retrieving a `BehaviorRegistry` from a `BehaviorRegistryCollection`, if one does not exist for a particular event, one is created and then returned.
 
 #### `BehaviorRegistry`
-This contains a instance of a `mimic.model.behaviors.EventDescription`, which [if you'll remember from the Event section](#event) contains a bijection of [criteria](#criteria) to [behaviors](#behavior).
+This contains a instance of a `mimic.model.behaviors.EventDescription`, which contains an ordered bijection (a mapping and its reverse) between [criteria](#criteria) to [behaviors](#behavior).
 
-That bijection is ordered, with criteria looking like:
+A `mimic.model.behaviors.BehaviorRegistry` contains the currently specified criteria/behaviors which should apply when the event is triggered.
+
+This distinct from the behaviors and criteria contained by `mimic.model.behaviors.EventDescription`, which are all the possible behaviors and criteria, without any relationship between them.  A behavior may be in the `EventDescription`, but if it is not in the ordered bijection in the `BehaviorRegistry`, it will not be applied at all when the event is triggered.
+
+The criteria in a `BehaviorRegistry` should be a strict subset of the criteria in its `EventDescription`, and its behaviors should be a strict subset of the behaviors in its `EventDescription`.
+
+**How it works:**
+
+Criteria, in `BehaviorRegistry`, look like:
 
 ```python
 [Criterion(name="criterion1", predicate=lambda ...),
@@ -109,6 +115,9 @@ It iterates through that mapping/bijection, and the first behavior whose criteri
 
 Uniqueness is not enforced.  There could be two behaviors with the same set of criteria, or even the same behavior with the same set of criteria twice.  But the first one is always the one that gets returned.
 
+#### `EventDescription`
+
+This object _describes_ an [event](#event).  It has an unordered set of all the possible behaviors that may apply to the event, and a set of unordered criteria which should be evaluated before a behavior is applied.  There is no relationship in an `EventDescription` between any behavior or any criteria.
 
 # Implementation Guide
 
