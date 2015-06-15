@@ -85,6 +85,12 @@ This section describes the behavior storage mechanism in Mimic.
 
 ![](behavior_store.png)
 
+#### `EventDescription`
+
+This object _describes_ an [event](#event).  It describes the set of all the possible behaviors that may apply to the event, and the set of unordered criteria which should be evaluated before a behavior is applied.  There is no relationship in an `EventDescription` between any behavior or any criteria.
+
+That was the more handwavy concept explanation.  In reality, an `EventDescription` contains a set of behavior creators - more general functions that return another function, which is the actual behavior: the inner function will be called when applying a behavior (please see [this part of the implementation guide](#injected-behaviors) for more details).
+
 #### `BehaviorRegistryCollection`
 This is the is the top-level store, and contains behaviors for multiple events.  It is up to the implementer of the control plane where an instance of this should be stored.
 
@@ -95,9 +101,13 @@ This contains a instance of a `mimic.model.behaviors.EventDescription`, which co
 
 A `mimic.model.behaviors.BehaviorRegistry` contains the currently specified criteria/behaviors which should apply when the event is triggered.
 
-This distinct from the behaviors and criteria contained by `mimic.model.behaviors.EventDescription`, which are all the possible behaviors and criteria, without any relationship between them.  A behavior may be in the `EventDescription`, but if it is not in the ordered bijection in the `BehaviorRegistry`, it will not be applied at all when the event is triggered.
+This distinct from the behaviors and criteria contained by `mimic.model.behaviors.EventDescription`, which are all the possible behavior creators and criteria, without any relationship between them.
+
+A "behavior" may be in the `EventDescription`, but if it is not in the ordered bijection in the `BehaviorRegistry`, it will not be applied at all when the event is triggered.
 
 The criteria in a `BehaviorRegistry` should be a strict subset of the criteria in its `EventDescription`, and its behaviors should be a strict subset of the behaviors in its `EventDescription`.
+
+And actually, behaviors in a `BehaviorRegistry` are the callables that are returned by the behavior creators in `EventDescription`.
 
 **How it works:**
 
@@ -114,10 +124,6 @@ When `BehaviorRegistry.behavior_for_attributes` is called, it takes a dictionary
 It iterates through that mapping/bijection, and the first behavior whose criteria matches the attribute dictionary will be returned.
 
 Uniqueness is not enforced.  There could be two behaviors with the same set of criteria, or even the same behavior with the same set of criteria twice.  But the first one is always the one that gets returned.
-
-#### `EventDescription`
-
-This object _describes_ an [event](#event).  It has an unordered set of all the possible behaviors that may apply to the event, and a set of unordered criteria which should be evaluated before a behavior is applied.  There is no relationship in an `EventDescription` between any behavior or any criteria.
 
 # Implementation Guide
 
@@ -163,7 +169,7 @@ This guide will accomplish the above in multiple steps:
 
 1. [The default behavior for a single event](#default-behavior)
 1. [Injected behaviors for the same event.](#injected-behaviors)
-1. [The REST endpoints and behavior storage objects](#rest-endpoints)
+1. [The behavior REST endpoints](#rest-endpoints)
 1. [Adding additional events](#adding-additional-events)
 
 We suggest implementing the default behavior (1) in one PR, some injected behavior(s) and the REST endpoints in another PR (2-3), and additional events (4) in other PRs, whether you are adding a control plane to an existing plugin or writing a new plugin.
@@ -261,7 +267,7 @@ Note that this builds on the code from the previous section, particularly the ev
 
     The value and predicate can be anything your plugin specifies, so long as it's documented.  For example, the value can be just a string, and the predicate checks for equality.  The value can be a number, and the predicate can check the length of whatever gets passed in.
 
-    - what happens behind the scenes (e.g. not something you have to implement):
+    - what happens behind the scenes (not something you have to implement):
 
         Let's look at the the criteria part of the REST request body in the implementation spec above:
 
@@ -297,8 +303,116 @@ Note that this builds on the code from the previous section, particularly the ev
 
         And `mimic.models.behaviors` will map the set of these two criteria to a behavior that will be created in the next step.
 
-1. write stuff here about declaring named behaviors
-1. write stuff here about testing
+1. Declare a non-default [behavior](#behavior) creator for this event:
+
+    ```python
+    @server_creation.declare_behavior_creator("fail")
+    def make_other_create_behavior(parameters):
+        # any prep work that needs to be done with parameters
+        def do_other_create_behavior(*args, **kwargs):
+            # create server, or not, or do it wrong or delayed or whatever
+            #    the behavior is supposed to be
+            # set response code (maybe to a failure code)
+            # return some string response
+    ```
+
+    This decorated function, `make_other_create_behavior`, actually CREATES the function that will be called when this behavior is applied.
+
+    It must take a single argument: `parameters`, which is a dictionary containing whatever values your behavior needs to function.  It's a dictionary because it will be passed via JSON when the REST request is made to use this behavior.  You should document what this dictionary looks like - one example would be, if you wanted to pass some arbitrary HTTP status code and failure message:
+
+        ```
+        {
+            "code": 404,
+            "message": "This is the failure message"
+        }
+        ```
+
+    Note that the inner function's `*args, **kwargs` must be the exact same as those expected by the [default behavior](#default-behavior) (see the next step for why).
+
+    - what happens behind the scenes when a user specifies a behavior (not something you have to implement):
+
+        Let's look at the the behavior part of the REST request body in the implementation spec above:
+
+        ```
+        {
+            ...,
+            "name": "fail",
+            "parameters": {
+                "code": 404,
+                "message": "Stuff is broken, what"
+            }
+        }
+        ```
+
+        This will all be handled by the behavior models and REST endpoint template code (e.g. code in `mimic.models.behaviors`), but what will happen when that request is made, at least in regards to behaviors, is that the behavior JSON will be turned into behavior and added to the `BehaviorRegistry`.
+
+        `mimic.models.behaviors` will:
+
+        1. Look up the declared function by name in the `EventDescription`.  It will find `make_other_create_behavior`, because that was declared with the behavior name "fail", which is the name specified in the above JSON.
+
+        1. Call the function with the provided parameters, something like:
+
+            ```python
+            make_other_create_behavior(
+                {"code": 404, "message": "Stuff is broken, what"})
+            ```
+
+            Because `{"code": 404, "message": "Stuff is broken, what"}` was passed in as the "paramters" attribute.
+
+        1. Store the resultant callable (remember that `make_other_create_behavior` returned a function?) in the `BehaviorRegistry`, mapped to the criteria that was created as per the previous step.
+
+1. Modify the code that normally handles the event (such as creating a server).  Remember that after we finished our [default behavior](#default-behavior) implementation, it should look like this:
+
+    ```python
+    def handle_server_creation(..., behavior_registry_collection, ...):
+        server_creation_behavior_registry = (
+            behavior_registry_collection.registry_by_event(server_creation))
+        behavior_to_apply = (
+            server_creation_behavior_registry.behavior_for_attributes({}))
+        return behavior_to_apply(*args, **kwargs)
+    ```
+
+    We need to modify it to actually look up the parameters for the criteria, and apply it.
+
+    ```python
+    def handle_server_creation(..., behavior_registry_collection, server_json):
+        criteria_attributes = {
+            "server_name": server_json['name'],
+            "image_id": server_json['imageRef']
+        }
+        server_creation_behavior_registry = (
+            behavior_registry_collection.registry_by_event(server_creation))
+        behavior_to_apply = (
+            server_creation_behavior_registry.behavior_for_attributes(
+                criteria_attributes))
+        return behavior_to_apply(*args, **kwargs)
+    ```
+
+    Note that the only difference is in which criteria are passed - the call to `behavior_to_apply(*args, **kwargs)` is the same, which is why the function returned by the behavior creator must have the same signature as the default behavior.
+
+    - what happens behind the scenes (not something you have to implement):
+
+        When you call `server_creation_behavior_registry.behavior_for_attributes` that the `mimic.model.behaviors.BehaviorRegistry` code will iterate through its ordered bijection mappings one by one, find a behavior for which the criteria apply.
+
+        For example, for each mapping:
+
+        - If the criteria are:
+
+            ```python
+            [Criterion(name="server_name", predicate=lambda <1>...),
+             Criterion(name="image_id", predicate=lambda <2>...)]
+            ```
+
+        - `mimic.models.behaviors.BehaviorRegistry.behavior_for_attribute` will evaluate:
+
+            1. `(lambda <1>)(criteria_attributes["server_name"])
+            1. `(lambda <2>)(criteria_attributes["image_id"])
+
+        - if both are `True`, then `mimic.models.behaviors.BehaviorRegistry.behavior_for_attribute` will return the corresponding behavior callable mapped to those criteria, otherwise it moves on to the next behavior.
+
+        If there are no more mappings left to iterate through, `mimic.models.behaviors.BehaviorRegistry.behavior_for_attribute` will return the `EventDescription`'s default behavior.
+
+        Then, it's up to you as the plugin author to correctly call the returned behavior, using whatever arguments and keyword arguments you specified.
 
 ## REST Endpoints
 
