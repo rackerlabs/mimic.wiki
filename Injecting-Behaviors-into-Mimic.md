@@ -405,8 +405,8 @@ Note that this builds on the code from the previous section, particularly the ev
 
         - `mimic.models.behaviors.BehaviorRegistry.behavior_for_attribute` will evaluate:
 
-            1. `(lambda <1>)(criteria_attributes["server_name"])
-            1. `(lambda <2>)(criteria_attributes["image_id"])
+            1. `(lambda 1)(criteria_attributes["server_name"])
+            1. `(lambda 2)(criteria_attributes["image_id"])
 
         - if both are `True`, then `mimic.models.behaviors.BehaviorRegistry.behavior_for_attribute` will return the corresponding behavior callable mapped to those criteria, otherwise it moves on to the next behavior.
 
