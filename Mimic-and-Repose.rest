@@ -40,7 +40,7 @@ Example:
         </cache>
         <tenant-handling send-all-tenant-ids="true">
             <validate-tenant>
-                <!-- Match URI: /{tenant-id}/... -->
+                <!-- Match URI: /{tenant-id}/... there can only be one group in the regex -->
                 <uri-extraction-regex>^/(-?[\w]+)/.*$</uri-extraction-regex>
             </validate-tenant>
             <send-tenant-id-quality default-tenant-quality="1.0" roles-tenant-quality="0.5"/>
